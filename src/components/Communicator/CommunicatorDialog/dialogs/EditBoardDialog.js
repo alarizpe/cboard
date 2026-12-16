@@ -33,7 +33,17 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 const resolveCaption = (caption) =>
-  isCordova() && caption && caption.search('/') === 0 ? `.${caption}` : caption;
+  isCordova() && typeof caption === 'string' && caption.search('/') === 0
+    ? `.${caption}`
+    : caption;
+
+const blobToDataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
 
 const EditBoardDialog = ({
   intl,
@@ -48,6 +58,7 @@ const EditBoardDialog = ({
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [image, setImage] = useState(null);
+  const [imageLoading, setImageLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [symbolSearchOpen, setSymbolSearchOpen] = useState(false);
 
@@ -56,10 +67,25 @@ const EditBoardDialog = ({
       setName(board.name || '');
       setDescription(board.description || '');
       setImage(null);
+      setImageLoading(false);
     }
   }, [open, board]);
 
   if (!board) return null;
+
+  const handleInputImageChange = async (img) => {
+    if (!img) return;
+    if (typeof img === 'string') {
+      setImage(img);
+      return;
+    }
+    try {
+      const dataUrl = await blobToDataUrl(img);
+      setImage(dataUrl);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const handleSymbolSearchChange = ({ image: searchImage }) =>
     new Promise((resolve) => {
@@ -135,7 +161,10 @@ const EditBoardDialog = ({
               >
                 {intl.formatMessage(messages.imageSearch)}
               </Button>
-              <InputImage onChange={(img) => setImage(img)} />
+              <InputImage
+                onChange={handleInputImageChange}
+                setIsLoadingImage={setImageLoading}
+              />
             </div>
           </div>
         </DialogContent>
@@ -147,7 +176,7 @@ const EditBoardDialog = ({
             onClick={handleSave}
             variant="contained"
             color="primary"
-            disabled={loading}
+            disabled={loading || imageLoading}
           >
             {loading ? <LoadingIcon /> : intl.formatMessage(messages.accept)}
           </Button>
